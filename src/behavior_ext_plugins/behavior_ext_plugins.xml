@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<class_libraries>
+	<library path="behavior_ext_plugins_lib">
+	  <class name="nav2_behaviors/BackUpTwzFree" 
+	         type="nav2_behaviors::BackUpTwzFree" 
+	         base_class_type="nav2_core::Behavior">
+	    <description>
+	      BackUp behavior that searches for free space in the local costmap 
+	      and backs up towards the center of the largest free space area.
+	      
+	      Features:
+	      - Adaptive search radius (from robot_radius to max_radius)
+	      - Free space detection using costmap analysis
+	      - Direction calculation towards free space centroid
+	      - Collision-free backup execution
+	      - RViz visualization support
+	      
+	      Parameters:
+	      - robot_radius: Initial search radius (default: 0.20m)
+	      - max_radius: Maximum search radius (default: 1.0m)
+	      - free_threshold: Minimum number of free cells required (default: 5)
+	      - cost_threshold: Maximum cost value for free space (default: 0.1)
+	      - service_name: Costmap service name (default: "local_costmap/get_costmap")
+	      - visualization: Enable RViz markers (default: true)
+	    </description>
+	  </class>
+	</library>
+</class_libraries>

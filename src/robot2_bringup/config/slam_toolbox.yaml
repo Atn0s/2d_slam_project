@@ -1,0 +1,91 @@
+# =================================================================================
+# SLAM Toolbox 配置: 针对 10Hz 激光雷达优化，减少旋转重影
+# =================================================================================
+slam_toolbox:
+  ros__parameters:
+    # 基础设置
+    odom_frame: "odom"
+    map_frame: "map"
+    base_frame: "base_link"
+    scan_topic: "/scan"
+    
+    # 核心配置
+    mode: "mapping"
+    use_scan_matching: true
+    use_scan_barycenter: true
+    use_scan_matching_odometry: false
+    sync_slam_toolbox: true
+
+    # ========================================
+    # 地图更新参数 - 针对 10Hz 雷达优化
+    # ========================================
+    map_update_interval: 1.0           # !! 改回 1.0 秒（降低更新频率）
+    resolution: 0.05
+    max_laser_range: 12.0
+    
+    # TF 相关
+    tf_buffer_duration: 30.0
+    transform_timeout: 0.5
+    transform_publish_period: 0.05     # !! 改为 20Hz (50ms)，匹配雷达的2倍
+    
+    # ========================================
+    # 关键优化: 运动补偿和阈值调整
+    # ========================================
+    # 增加运动阈值，避免在快速旋转时频繁更新
+    minimum_travel_distance: 0.15      # !! 从 0.2 降低到 0.15m
+    minimum_travel_heading: 0.5        # !! 从 0.3 增加到 0.5 rad (~28.6°)
+    
+    # 增加扫描缓冲，用于运动补偿
+    scan_buffer_size: 20               # !! 从 10 增加到 20
+    scan_buffer_maximum_scan_distance: 10.0
+    
+    # 降低时间间隔，更频繁地检查运动
+    minimum_time_interval: 0.2         # !! 新增: 最小时间间隔 200ms
+    
+    # ========================================
+    # 扫描匹配参数 - 提高旋转时的准确性
+    # ========================================
+    # 放宽匹配响应阈值，提高鲁棒性
+    link_match_minimum_response_fine: 0.2    # !! 从 0.1 增加到 0.2
+    link_scan_maximum_distance: 1.2          # !! 从 1.5 降低到 1.2
+    
+    # 回环检测参数
+    loop_search_maximum_distance: 3.0
+    do_loop_closing: true
+    loop_match_minimum_chain_size: 10
+    loop_match_maximum_variance_coarse: 3.0
+    loop_match_minimum_response_coarse: 0.4  # !! 从 0.35 增加到 0.4
+    loop_match_minimum_response_fine: 0.5    # !! 从 0.45 增加到 0.5
+
+    # ========================================
+    # 相关性搜索空间 - 针对旋转优化
+    # ========================================
+    correlation_search_space_dimension: 0.5
+    correlation_search_space_resolution: 0.01
+    correlation_search_space_smear_deviation: 0.1
+    
+    # !! 新增: 角度搜索空间（用于处理旋转）
+    correlation_search_space_angle_resolution: 0.05      # 角度分辨率
+    correlation_search_space_angle_penalty_multiplier: 1.0
+
+    # ========================================
+    # 优化器配置
+    # ========================================
+    solver_plugin: "solver_plugins::CeresSolver"
+    ceres_linear_solver: "SPARSE_NORMAL_CHOLESKY"
+    ceres_preconditioner: "SCHUR_JACOBI"
+    ceres_trust_strategy: "LEVENBERG_MARQUARDT"
+    ceres_dogleg_type: "TRADITIONAL_DOGLEG"
+    ceres_loss_function: "HuberLoss"   # !! 从 "None" 改为 "HuberLoss"，更鲁棒
+    
+    # !! 新增: 优化器权重调整
+    fine_search_angle_offset: 0.00349  # ~0.2度
+    coarse_search_angle_offset: 0.349  # ~20度
+    coarse_angle_resolution: 0.0349    # ~2度
+
+    # 其他推荐设置
+    stack_size_to_use: 40000000
+    enable_interactive_mode: false
+    
+    # !! 新增: 调试选项（测试时可以打开）
+    debug_logging: false

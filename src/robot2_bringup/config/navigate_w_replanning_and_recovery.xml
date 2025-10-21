@@ -1,0 +1,97 @@
+<!--
+  导航行为树：带重规划和智能脱困
+  
+  功能：
+  1. 周期性重规划全局路径（1 Hz）
+  2. 路径跟踪失败时的恢复策略
+  3. 使用 BackUpTwzFree 智能脱困插件 ✅
+  4. 系统级故障恢复
+-->
+<root main_tree_to_execute="MainTree">
+  <BehaviorTree ID="MainTree">
+    <RecoveryNode number_of_retries="6" name="NavigateRecovery">
+      <PipelineSequence name="NavigateWithReplanning">
+        
+        <!-- 周期性重规划（1 Hz）-->
+        <RateController hz="1.0">
+          <RecoveryNode number_of_retries="1" name="ComputePathToPose">
+            
+            <!-- 计算全局路径 -->
+            <ComputePathToPose goal="{goal}" path="{path}" planner_id="GridBased"/>
+            
+            <!-- 路径规划失败恢复 -->
+            <ReactiveFallback name="ComputePathToPoseRecoveryFallback">
+              <GoalUpdated/>
+              <ClearCostmapService name="ClearLocalCostmap-Context" service_name="local_costmap/clear_around_robot"/>
+              <ClearCostmapService name="ClearGlobalCostmap-Context" service_name="global_costmap/clear_around_robot"/>
+            </ReactiveFallback>
+          </RecoveryNode>
+        </RateController>
+        
+        <!-- 路径跟踪 -->
+        <RecoveryNode number_of_retries="1" name="FollowPath">
+          <FollowPath path="{path}" controller_id="FollowPath"/>
+          
+          <!-- 路径跟踪失败恢复 -->
+          <ReactiveFallback name="FollowPathRecoveryFallback">
+            <GoalUpdated/>
+            
+            <!-- 恢复动作序列 -->
+            <SequenceStar name="RecoveryActions">
+              
+              <!-- 1. 清除代价地图 -->
+              <ClearCostmapService name="ClearLocalCostmap-Ctx" service_name="local_costmap/clear_around_robot"/>
+              <ClearCostmapService name="ClearGlobalCostmap-Ctx" service_name="global_costmap/clear_around_robot"/>
+              
+              <!-- 2. 智能后退（✅ 直接调用 backup_twz_free action）-->
+              <BackUpAction 
+                  backup_dist="-0.30"
+                  backup_speed="0.15"
+                  time_allowance="10.0"
+                  server_name="/backup_twz_free"/>
+              
+              <!-- 3. 短暂等待 -->
+              <Wait wait_duration="2"/>
+            </SequenceStar>
+          </ReactiveFallback>
+        </RecoveryNode>
+      </PipelineSequence>
+      
+      <!-- 系统级故障恢复（所有重试失败后）-->
+      <ReactiveFallback name="RecoveryFallback">
+        <GoalUpdated/>
+        
+        <!-- 轮流尝试不同的恢复策略 -->
+        <RoundRobin name="RecoveryActions">
+          
+          <!-- 策略 1：清除代价地图 -->
+          <SequenceStar name="ClearingActions">
+            <ClearCostmapService name="ClearLocalCostmap-Recovery" service_name="local_costmap/clear_around_robot"/>
+            <ClearCostmapService name="ClearGlobalCostmap-Recovery" service_name="global_costmap/clear_around_robot"/>
+          </SequenceStar>
+          
+          <!-- 策略 2：原地旋转 -->
+          <Spin spin_dist="1.57"/>
+          
+          <!-- 策略 3：智能后退（✅ 优先使用自定义插件）-->
+          <BackUpAction 
+              backup_dist="-0.30"
+              backup_speed="0.15"
+              time_allowance="10.0"
+              server_name="/backup_twz_free"/>
+          
+          <!-- 策略 4：传统后退（备用方案）-->
+          <BackUp backup_dist="0.20" 
+                  backup_speed="0.10" 
+                  time_allowance="10.0"/>
+          
+          <!-- 策略 5：反向旋转 -->
+          <Spin spin_dist="-1.57"/>
+          
+          <!-- 策略 6：等待障碍物移除 -->
+          <Wait wait_duration="5"/>
+        </RoundRobin>
+      </ReactiveFallback>
+    </RecoveryNode>
+  </BehaviorTree>
+</root>
